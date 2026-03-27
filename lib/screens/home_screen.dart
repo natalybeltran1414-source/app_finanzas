@@ -75,19 +75,20 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
 
       // Fondo con degradado
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [backgroundTop, backgroundBottom],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+      body: SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [backgroundTop, backgroundBottom],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
           ),
-        ),
 
-        // FutureBuilder para manejar datos asíncronos
-        child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: cargar(),
-          builder: (context, snapshot) {
+          // FutureBuilder para manejar datos asíncronos
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: cargar(),
+            builder: (context, snapshot) {
 
             // Manejo de error en la carga de datos
             if (snapshot.hasError) {
@@ -232,12 +233,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       mayorGasto == null
                           ? const Text("No hay datos suficientes")
                           : Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text("Mayor gasto: ${mayorGasto['categoria']}"),
-                                Text("\$${mayorGasto['monto']}"),
-                              ],
+                        children: [
+                          Expanded(
+                            child: Text(
+                              "Mayor gasto: ${mayorGasto['categoria']}",
+                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text("\$${(mayorGasto['monto'] as num).toStringAsFixed(2)}"),
+                        ],
+                      ),
 
                       const SizedBox(height: 6),
 
@@ -245,12 +251,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       mayorIngreso == null
                           ? const Text("Aún sin ingresos registrados")
                           : Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text("Mayor ingreso: ${mayorIngreso['categoria']}"),
-                                Text("\$${mayorIngreso['monto']}"),
-                              ],
+                        children: [
+                          Expanded(
+                            child: Text(
+                              "Mayor ingreso: ${mayorIngreso['categoria']}",
+                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text("\$${(mayorIngreso['monto'] as num).toStringAsFixed(2)}"),
+                        ],
+                      ),
 
                       const SizedBox(height: 8),
 
