@@ -317,7 +317,8 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
-    );
+    ),
+  );
   }
   
   // Muestra un modal con opciones para editar o eliminar un movimiento
