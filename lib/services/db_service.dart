@@ -15,53 +15,95 @@ class DBService {
     return _database!;
   }
 
+  // Método para verificar la conexión a la base de datos
+  static Future<bool> verificarConexion() async {
+    try {
+      final db = await database;
+      await db.query('movimientos', limit: 1);
+      print("✅ Conexión a la base de datos exitosa");
+      return true;
+    } catch (e) {
+      print("❌ Error de conexión a la base de datos: $e");
+      return false;
+    }
+  }
+
   // Inicializa la base de datos
   static Future<Database> initDB() async {
+    try {
+      // Ruta donde se guardará el archivo de la base de datos
+      String path = join(await getDatabasesPath(), 'finanzas.db');
+      print("📁 Ruta de la base de datos: $path");
 
-    // Ruta donde se guardará el archivo de la base de datos
-    String path = join(await getDatabasesPath(), 'finanzas.db');
+      return await openDatabase(
+        path,
+        version: 3,
 
-    // Abre (o crea si no existe) la base de datos
-    return await openDatabase(
-      path,
-      version: 3, // Versión actual de la BD, incrementada para añadir columnas categoria y fecha
+        onCreate: (db, version) async {
+          print("🆕 Creando base de datos por primera vez...");
+          
+          // IMPORTANTE: NO usar comentarios dentro de la sentencia SQL
+          await db.execute('''
+            CREATE TABLE movimientos(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              tipo TEXT,
+              descripcion TEXT,
+              monto REAL,
+              categoria TEXT,
+              fecha TEXT
+            )
+          ''');
+          
+          // Insertar datos de ejemplo
+          await db.insert('movimientos', {
+            'tipo': 'ingreso',
+            'descripcion': 'Salario inicial',
+            'monto': 1500.00,
+            'categoria': 'Salario',
+            'fecha': DateTime.now().toIso8601String(),
+          });
+          
+          await db.insert('movimientos', {
+            'tipo': 'gasto',
+            'descripcion': 'Compra de prueba',
+            'monto': 50.00,
+            'categoria': 'Comida',
+            'fecha': DateTime.now().toIso8601String(),
+          });
+          
+          print("✅ Base de datos creada exitosamente con datos de ejemplo");
+        },
 
-      // Se ejecuta solo la primera vez que se crea la base de datos
-      onCreate: (db, version) async {
-
-        // Creación de la tabla 'movimientos' con todos sus campos
-        await db.execute('''
-          CREATE TABLE movimientos(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,  // Identificador único autoincremental
-            tipo TEXT,                             // Tipo: 'ingreso' o 'gasto'
-            descripcion TEXT,                      // Descripción del movimiento
-            monto REAL,                            // Monto como número decimal
-            categoria TEXT,                        // Categoría del movimiento
-            fecha TEXT                             // Fecha en formato ISO 8601
-          )
-        ''');
-      },
-
-      // Migración para actualizar versiones anteriores
-      // Se ejecuta cuando la versión existente es menor que la nueva versión
-      onUpgrade: (db, oldVersion, newVersion) async {
-        // Migración de versión 1 a 2: agregar columna categoria
-        if (oldVersion < 2) {
-          await db.execute(
-            "ALTER TABLE movimientos ADD COLUMN categoria TEXT",
-          );
-        }
-        // Migración de versión 2 a 3: agregar columna fecha
-        if (oldVersion < 3) {
-          await db.execute(
-            "ALTER TABLE movimientos ADD COLUMN fecha TEXT",
-          );
-          // Inicializa la fecha actual para registros antiguos que no tengan fecha
-          await db.execute(
-            "UPDATE movimientos SET fecha = datetime('now') WHERE fecha IS NULL",
-          );
-        }
-      },
-    );
+        onUpgrade: (db, oldVersion, newVersion) async {
+          print("🔄 Actualizando base de datos de versión $oldVersion a $newVersion");
+          
+          if (oldVersion < 2) {
+            print("📌 Agregando columna categoria...");
+            await db.execute(
+              "ALTER TABLE movimientos ADD COLUMN categoria TEXT",
+            );
+          }
+          
+          if (oldVersion < 3) {
+            print("📌 Agregando columna fecha...");
+            await db.execute(
+              "ALTER TABLE movimientos ADD COLUMN fecha TEXT",
+            );
+            await db.execute(
+              "UPDATE movimientos SET fecha = datetime('now') WHERE fecha IS NULL",
+            );
+          }
+          
+          print("✅ Base de datos actualizada exitosamente");
+        },
+        
+        onOpen: (db) {
+          print("🔓 Base de datos abierta correctamente");
+        },
+      );
+    } catch (e) {
+      print("❌ Error al inicializar la base de datos: $e");
+      rethrow;
+    }
   }
 }

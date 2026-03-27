@@ -17,10 +17,36 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Instancia del controlador para manejar la lógica de finanzas
   final controller = FinanceController();
+  
+  // Variable para controlar el estado de carga
+  bool _isLoading = false;
+  String? _errorMessage;
 
   // Método asíncrono para obtener datos desde SQLite
   Future<List<Map<String, dynamic>>> cargar() async {
-    return await controller.obtenerMovimientos();
+    try {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+      
+      print("🔄 Cargando movimientos...");
+      final movimientos = await controller.obtenerMovimientos();
+      print("✅ Movimientos cargados: ${movimientos.length}");
+      
+      setState(() {
+        _isLoading = false;
+      });
+      
+      return movimientos;
+    } catch (e) {
+      print("❌ Error al cargar movimientos: $e");
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+      rethrow;
+    }
   }
 
   @override
@@ -69,11 +95,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text("Error al cargar datos"),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 60,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      "Error al cargar datos",
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 8),
-                    ElevatedButton(
-                      onPressed: () => setState(() {}),
-                      child: const Text("Reintentar"),
+                    Text(
+                      _errorMessage ?? snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        setState(() {}); // Recarga los datos
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text("Reintentar"),
                     ),
                   ],
                 ),
@@ -83,12 +130,45 @@ class _HomeScreenState extends State<HomeScreen> {
             // Mientras carga los datos muestra indicador de progreso
             if (!snapshot.hasData) {
               return const Center(
-                child: CircularProgressIndicator(),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text("Cargando movimientos..."),
+                  ],
+                ),
               );
             }
 
             // Datos obtenidos de la base de datos
             List<Map<String, dynamic>> data = snapshot.data!;
+            
+            // Verificar si no hay datos
+            if (data.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.account_balance_wallet,
+                      size: 80,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      "No hay movimientos registrados",
+                      style: TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "Presiona el botón + para agregar tu primer movimiento",
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
+              );
+            }
 
             // Cálculos usando el controlador
             double ingresos = controller.totalIngresos(data);
@@ -190,20 +270,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 // Lista de movimientos financieros
                 Expanded(
-                  child: data.isEmpty
-                      ? const Center(
-                          child: Text("No hay movimientos"),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          itemCount: data.length,
-                          itemBuilder: (context, index) {
-                            return MovementItem(
-                              item: data[index],
-                              onTap: (item) => _showMovementActions(item),
-                            );
-                          },
-                        ),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    itemCount: data.length,
+                    itemBuilder: (context, index) {
+                      return MovementItem(
+                        item: data[index],
+                        onTap: (item) => _showMovementActions(item),
+                      );
+                    },
+                  ),
                 ),
 
                 // Botón flotante para agregar nuevo movimiento
@@ -264,14 +340,26 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.delete, color: Colors.red),
               title: const Text("Eliminar"),
               onTap: () async {
-                // Elimina el movimiento de la base de datos
-                await controller.eliminarMovimiento(item['id'] as int);
-                Navigator.pop(context); // Cierra el modal
-                setState(() {}); // Refresca la pantalla
-                // Muestra mensaje de confirmación
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Movimiento eliminado")),
-                );
+                try {
+                  // Elimina el movimiento de la base de datos
+                  await controller.eliminarMovimiento(item['id'] as int);
+                  Navigator.pop(context); // Cierra el modal
+                  setState(() {}); // Refresca la pantalla
+                  // Muestra mensaje de confirmación
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Movimiento eliminado"),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text("Error al eliminar: $e"),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               },
             ),
           ],
